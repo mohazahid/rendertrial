@@ -1,0 +1,691 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Imposter Game</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f13;
+      --surface: #1a1a24;
+      --surface2: #24242f;
+      --border: #2e2e3e;
+      --accent: #e91e8c;
+      --accent2: #7c3aed;
+      --warn: #f59e0b;
+      --text: #f0f0f5;
+      --muted: #888899;
+      --radius: 16px;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      overflow: hidden;
+    }
+
+    /* ── Layout ── */
+    .screen {
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100dvh;
+      padding: 24px 20px;
+      gap: 20px;
+      animation: fadeIn 0.3s ease;
+    }
+    .screen.active { display: flex; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(12px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    /* ── Typography ── */
+    .logo {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      color: var(--accent);
+      opacity: 0.8;
+    }
+    h1 {
+      font-size: clamp(28px, 8vw, 40px);
+      font-weight: 800;
+      text-align: center;
+      line-height: 1.15;
+    }
+    h2 {
+      font-size: clamp(20px, 6vw, 26px);
+      font-weight: 700;
+      text-align: center;
+    }
+    .subtitle {
+      font-size: 15px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.5;
+      max-width: 300px;
+    }
+
+    /* ── Form ── */
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      width: 100%;
+      max-width: 380px;
+    }
+    .form-group label {
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+    .form-group input {
+      background: var(--surface2);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-size: 16px;
+      color: var(--text);
+      outline: none;
+      transition: border-color 0.2s;
+      width: 100%;
+    }
+    .form-group input:focus {
+      border-color: var(--accent);
+    }
+    .form-group input::placeholder { color: var(--muted); }
+
+    .form-row {
+      display: flex;
+      gap: 12px;
+      width: 100%;
+      max-width: 380px;
+    }
+    .form-row .form-group { flex: 1; }
+
+    /* ── Number stepper ── */
+    .stepper {
+      display: flex;
+      align-items: center;
+      gap: 0;
+      background: var(--surface2);
+      border: 1.5px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .stepper button {
+      background: none;
+      border: none;
+      color: var(--text);
+      font-size: 22px;
+      width: 48px;
+      height: 48px;
+      cursor: pointer;
+      transition: background 0.15s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .stepper button:active { background: var(--border); }
+    .stepper span {
+      flex: 1;
+      text-align: center;
+      font-size: 22px;
+      font-weight: 700;
+      min-width: 40px;
+    }
+
+    /* ── Buttons ── */
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      max-width: 380px;
+      padding: 16px 24px;
+      border-radius: 14px;
+      border: none;
+      font-size: 17px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s, opacity 0.15s;
+      letter-spacing: 0.3px;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .btn:active { transform: scale(0.97); }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #fff;
+    }
+    .btn-secondary {
+      background: var(--surface2);
+      color: var(--text);
+      border: 1.5px solid var(--border);
+    }
+    .btn-ghost {
+      background: transparent;
+      color: var(--muted);
+      border: none;
+      font-size: 14px;
+    }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* ── Card flip ── */
+    .card-scene {
+      width: min(340px, 90vw);
+      height: 220px;
+      perspective: 800px;
+      cursor: pointer;
+    }
+    .card-inner {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    .card-inner.flipped { transform: rotateY(180deg); }
+    .card-face {
+      position: absolute;
+      inset: 0;
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      border-radius: var(--radius);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      gap: 12px;
+    }
+    .card-back {
+      background: var(--surface2);
+      border: 1.5px solid var(--border);
+    }
+    .card-back-icon { font-size: 48px; }
+    .card-back-label { font-size: 14px; color: var(--muted); font-weight: 600; letter-spacing: 1px; }
+    .card-front { transform: rotateY(180deg); }
+
+    /* Crewmate card */
+    .card-crewmate {
+      background: linear-gradient(145deg, #0d2340, #1a3a60);
+      border: 1.5px solid #2a5a90;
+    }
+    .card-crewmate .role-badge {
+      background: rgba(59, 130, 246, 0.25);
+      color: #60a5fa;
+      border: 1px solid #3b82f6;
+    }
+
+    /* Imposter card */
+    .card-imposter {
+      background: linear-gradient(145deg, #2a0820, #4a1030);
+      border: 1.5px solid #8b1a40;
+    }
+    .card-imposter .role-badge {
+      background: rgba(233, 30, 140, 0.25);
+      color: #f472b6;
+      border: 1px solid var(--accent);
+    }
+
+    .role-badge {
+      padding: 4px 14px;
+      border-radius: 100px;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+    }
+    .card-word {
+      font-size: clamp(22px, 6vw, 28px);
+      font-weight: 800;
+      text-align: center;
+    }
+    .card-meta {
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+      line-height: 1.4;
+    }
+    .card-meta strong { color: var(--text); }
+
+    /* ── Player queue ── */
+    .player-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: 100px;
+      padding: 10px 18px;
+    }
+    .player-avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 14px;
+    }
+    .player-name { font-weight: 600; font-size: 16px; }
+
+    /* ── Progress dots ── */
+    .progress-dots {
+      display: flex;
+      gap: 6px;
+    }
+    .dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--border);
+      transition: background 0.3s;
+    }
+    .dot.done { background: #22c55e; }
+    .dot.active { background: var(--accent); }
+
+    /* ── Game start ── */
+    .big-icon { font-size: 72px; line-height: 1; }
+    .rules-box {
+      background: var(--surface);
+      border: 1.5px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 20px;
+      width: 100%;
+      max-width: 380px;
+    }
+    .rules-box ul {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .rules-box li {
+      display: flex;
+      gap: 10px;
+      font-size: 14px;
+      color: var(--muted);
+      line-height: 1.4;
+    }
+    .rules-box li span:first-child { font-size: 18px; flex-shrink: 0; }
+
+    /* ── Hint toggle for imposter ── */
+    .hint-reveal {
+      background: var(--surface);
+      border: 1.5px dashed var(--accent);
+      border-radius: 12px;
+      padding: 14px 18px;
+      width: 100%;
+      max-width: 380px;
+      cursor: pointer;
+      text-align: center;
+      transition: background 0.2s;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .hint-reveal:active { background: var(--surface2); }
+    .hint-reveal .hint-label { font-size: 11px; letter-spacing: 1.5px; text-transform: uppercase; color: var(--accent); font-weight: 700; }
+    .hint-reveal .hint-text { font-size: 16px; font-weight: 600; margin-top: 4px; display: none; }
+    .hint-reveal.revealed .hint-text { display: block; }
+    .hint-reveal .hint-tap { font-size: 13px; color: var(--muted); margin-top: 4px; }
+    .hint-reveal.revealed .hint-tap { display: none; }
+
+    /* ── Divider ── */
+    .divider { width: 100%; max-width: 380px; height: 1px; background: var(--border); }
+
+    /* ── Error ── */
+    .error-msg {
+      font-size: 13px;
+      color: #f87171;
+      text-align: center;
+      display: none;
+    }
+    .error-msg.show { display: block; }
+
+    /* ── Scrollable form ── */
+    #screen-setup {
+      justify-content: flex-start;
+      overflow-y: auto;
+      padding-top: 48px;
+      padding-bottom: 48px;
+    }
+    .setup-header {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 4px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════════════
+       SCREEN 1: SETUP
+  ════════════════════════════════════════════════ -->
+  <div id="screen-setup" class="screen active">
+    <div class="setup-header">
+      <div class="logo">Imposter Game</div>
+      <h1>Set Up<br>the Game</h1>
+      <p class="subtitle">Only the host sees this screen. Enter the secret word and details.</p>
+    </div>
+
+    <div class="form-group">
+      <label>Number of Players</label>
+      <div class="stepper">
+        <button onclick="adjustPlayers(-1)">−</button>
+        <span id="player-count-display">4</span>
+        <button onclick="adjustPlayers(1)">+</button>
+      </div>
+    </div>
+
+    <div class="form-group">
+      <label>Secret Word <span style="color:var(--muted)">(only crewmates see this)</span></label>
+      <input id="input-word" type="text" placeholder="e.g. Avocado" autocomplete="off" spellcheck="false">
+    </div>
+
+    <div class="form-group">
+      <label>Category <span style="color:var(--muted)">(everyone sees this)</span></label>
+      <input id="input-category" type="text" placeholder="e.g. Food" autocomplete="off">
+    </div>
+
+    <div class="form-group">
+      <label>Imposter Hint <span style="color:var(--muted)">(only imposter sees this)</span></label>
+      <input id="input-hint" type="text" placeholder="e.g. It's green and creamy" autocomplete="off">
+    </div>
+
+    <div class="error-msg" id="setup-error">Please fill in all fields.</div>
+
+    <button class="btn btn-primary" onclick="startGame()">
+      Start Game →
+    </button>
+
+    <button class="btn btn-ghost" onclick="showRules()">How to play</button>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════
+       SCREEN 2: PLAYER QUEUE (pass device)
+  ════════════════════════════════════════════════ -->
+  <div id="screen-queue" class="screen">
+    <div class="logo">Imposter Game</div>
+    <h2 id="queue-title">Pass to Player 1</h2>
+    <p class="subtitle">Don't look! Hand the device to <strong id="queue-player-name">Player 1</strong>.</p>
+
+    <div class="player-pill">
+      <div class="player-avatar" id="queue-avatar">1</div>
+      <span class="player-name" id="queue-player-label">Player 1</span>
+    </div>
+
+    <div class="progress-dots" id="progress-dots"></div>
+
+    <button class="btn btn-primary" onclick="revealRole()" style="margin-top:8px">
+      I'm ready — tap to see my role
+    </button>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════
+       SCREEN 3: ROLE REVEAL
+  ════════════════════════════════════════════════ -->
+  <div id="screen-reveal" class="screen">
+    <div class="logo">Imposter Game</div>
+    <p class="subtitle" style="margin-bottom:-4px">Tap the card to reveal your role</p>
+
+    <div class="card-scene" onclick="flipCard()">
+      <div class="card-inner" id="card-inner">
+        <div class="card-face card-back">
+          <div class="card-back-icon">🃏</div>
+          <div class="card-back-label">Tap to flip</div>
+        </div>
+        <div class="card-face card-front" id="card-front">
+          <!-- filled by JS -->
+        </div>
+      </div>
+    </div>
+
+    <div id="hint-block" style="display:none; width:100%; max-width:380px;">
+      <div class="hint-reveal" id="hint-box" onclick="toggleHint()">
+        <div class="hint-label">Your Hint</div>
+        <div class="hint-text" id="hint-text-display"></div>
+        <div class="hint-tap">👆 Tap to reveal hint</div>
+      </div>
+    </div>
+
+    <p class="subtitle" id="reveal-instruction" style="display:none">
+      Memorize your role, then pass the device.
+    </p>
+
+    <button class="btn btn-secondary" id="btn-next-player" style="display:none" onclick="nextPlayer()">
+      Done — Pass to next player
+    </button>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════
+       SCREEN 4: GAME START
+  ════════════════════════════════════════════════ -->
+  <div id="screen-start" class="screen">
+    <div class="big-icon">🕵️</div>
+    <h1>Game On!</h1>
+    <p class="subtitle">Everyone has their role. Time to find the imposter!</p>
+
+    <div class="rules-box">
+      <ul>
+        <li><span>💬</span><span>Take turns giving one-word clues about the secret word</span></li>
+        <li><span>🤫</span><span>The imposter doesn't know the word — only the category &amp; a hint</span></li>
+        <li><span>🗳️</span><span>After everyone clues, vote on who you think the imposter is</span></li>
+        <li><span>🏆</span><span>Crewmates win if they catch the imposter. Imposter wins if they survive!</span></li>
+      </ul>
+    </div>
+
+    <button class="btn btn-primary" onclick="playAgain()">Play Again</button>
+    <button class="btn btn-ghost" onclick="newGame()">New Word / Settings</button>
+  </div>
+
+  <!-- ═══════════════════════════════════════════════
+       SCREEN 5: HOW TO PLAY
+  ════════════════════════════════════════════════ -->
+  <div id="screen-rules" class="screen">
+    <div class="logo">How to Play</div>
+    <h2>Imposter Game</h2>
+
+    <div class="rules-box" style="gap:8px">
+      <ul>
+        <li><span>👑</span><span>One player is secretly the <strong style="color:var(--accent)">Imposter</strong>. Everyone else is a crewmate.</span></li>
+        <li><span>📖</span><span>Crewmates see the <strong>secret word + category</strong>. The imposter only sees the <strong>category + a hint</strong>.</span></li>
+        <li><span>🎙️</span><span>Go around the table. Each player gives a one-word or short clue about the word without saying it.</span></li>
+        <li><span>🎭</span><span>The imposter must bluff — give clues that sound real without knowing the word.</span></li>
+        <li><span>🗳️</span><span>Everyone votes. If the imposter gets the most votes, crewmates win!</span></li>
+        <li><span>🕵️</span><span>If the imposter survives the vote, they win!</span></li>
+      </ul>
+    </div>
+
+    <button class="btn btn-primary" onclick="show('screen-setup')">Got it!</button>
+  </div>
+
+  <script>
+    // ── State ──────────────────────────────────────
+    let state = {
+      playerCount: 4,
+      word: '',
+      category: '',
+      hint: '',
+      imposterIndex: -1,   // which player (0-indexed) is the imposter
+      currentPlayer: 0,    // 0-indexed
+      cardFlipped: false,
+    };
+
+    // ── Screen navigation ─────────────────────────
+    function show(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      window.scrollTo(0, 0);
+    }
+
+    // ── Setup helpers ─────────────────────────────
+    function adjustPlayers(delta) {
+      state.playerCount = Math.max(3, Math.min(12, state.playerCount + delta));
+      document.getElementById('player-count-display').textContent = state.playerCount;
+    }
+
+    function startGame() {
+      const word     = document.getElementById('input-word').value.trim();
+      const category = document.getElementById('input-category').value.trim();
+      const hint     = document.getElementById('input-hint').value.trim();
+      const errEl    = document.getElementById('setup-error');
+
+      if (!word || !category || !hint) {
+        errEl.classList.add('show');
+        return;
+      }
+      errEl.classList.remove('show');
+
+      state.word     = word;
+      state.category = category;
+      state.hint     = hint;
+      state.currentPlayer = 0;
+      state.cardFlipped   = false;
+
+      // Randomly assign imposter
+      state.imposterIndex = Math.floor(Math.random() * state.playerCount);
+
+      buildProgressDots();
+      showQueueScreen();
+      show('screen-queue');
+    }
+
+    // ── Queue screen ──────────────────────────────
+    function buildProgressDots() {
+      const el = document.getElementById('progress-dots');
+      el.innerHTML = '';
+      for (let i = 0; i < state.playerCount; i++) {
+        const d = document.createElement('div');
+        d.className = 'dot' + (i === 0 ? ' active' : '');
+        d.id = `dot-${i}`;
+        el.appendChild(d);
+      }
+    }
+
+    function showQueueScreen() {
+      const n = state.currentPlayer + 1;
+      document.getElementById('queue-title').textContent = `Pass to Player ${n}`;
+      document.getElementById('queue-player-name').textContent = `Player ${n}`;
+      document.getElementById('queue-player-label').textContent = `Player ${n}`;
+      document.getElementById('queue-avatar').textContent = n;
+    }
+
+    // ── Reveal screen ─────────────────────────────
+    function revealRole() {
+      const i = state.currentPlayer;
+      const isImposter = (i === state.imposterIndex);
+
+      // Reset card
+      state.cardFlipped = false;
+      document.getElementById('card-inner').classList.remove('flipped');
+      document.getElementById('reveal-instruction').style.display = 'none';
+      document.getElementById('btn-next-player').style.display = 'none';
+      document.getElementById('hint-block').style.display = 'none';
+      document.getElementById('hint-box').classList.remove('revealed');
+
+      // Build card front
+      const front = document.getElementById('card-front');
+      front.className = 'card-face card-front ' + (isImposter ? 'card-imposter' : 'card-crewmate');
+
+      if (isImposter) {
+        front.innerHTML = `
+          <div class="role-badge">🎭 Imposter</div>
+          <div class="card-word">You don't know<br>the word</div>
+          <div class="card-meta">Category: <strong>${escHtml(state.category)}</strong></div>
+        `;
+        document.getElementById('hint-text-display').textContent = state.hint;
+      } else {
+        front.innerHTML = `
+          <div class="role-badge">👤 Crewmate</div>
+          <div class="card-word">${escHtml(state.word)}</div>
+          <div class="card-meta">Category: <strong>${escHtml(state.category)}</strong></div>
+        `;
+      }
+
+      show('screen-reveal');
+    }
+
+    function flipCard() {
+      if (state.cardFlipped) return;
+      state.cardFlipped = true;
+      document.getElementById('card-inner').classList.add('flipped');
+
+      const isImposter = (state.currentPlayer === state.imposterIndex);
+      setTimeout(() => {
+        document.getElementById('reveal-instruction').style.display = 'block';
+        document.getElementById('btn-next-player').style.display = 'flex';
+        if (isImposter) {
+          document.getElementById('hint-block').style.display = 'block';
+        }
+        // Update next button label
+        const isLast = state.currentPlayer === state.playerCount - 1;
+        document.getElementById('btn-next-player').textContent = isLast
+          ? 'Everyone has their role — Start Game!'
+          : `Done — Pass to Player ${state.currentPlayer + 2}`;
+      }, 400);
+    }
+
+    function toggleHint() {
+      document.getElementById('hint-box').classList.toggle('revealed');
+    }
+
+    function nextPlayer() {
+      // Mark current dot done
+      const curDot = document.getElementById(`dot-${state.currentPlayer}`);
+      if (curDot) curDot.className = 'dot done';
+
+      state.currentPlayer++;
+
+      if (state.currentPlayer >= state.playerCount) {
+        show('screen-start');
+        return;
+      }
+
+      // Mark next dot active
+      const nextDot = document.getElementById(`dot-${state.currentPlayer}`);
+      if (nextDot) nextDot.className = 'dot active';
+
+      showQueueScreen();
+      show('screen-queue');
+    }
+
+    // ── End screens ───────────────────────────────
+    function playAgain() {
+      state.currentPlayer = 0;
+      state.cardFlipped = false;
+      state.imposterIndex = Math.floor(Math.random() * state.playerCount);
+      buildProgressDots();
+      showQueueScreen();
+      show('screen-queue');
+    }
+
+    function newGame() {
+      show('screen-setup');
+    }
+
+    function showRules() {
+      show('screen-rules');
+    }
+
+    // ── Utility ───────────────────────────────────
+    function escHtml(s) {
+      return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    }
+  </script>
+</body>
+</html>
